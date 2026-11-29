@@ -60,13 +60,11 @@ void UNetDriver::TickFlushHook(UNetDriver* NetDriver)
 		bShouldDestroyAllPlayerBuilds = false;
 	}
 	
-	/* if (bEnableBotTick)
-	{
-		Bots::Tick();
-	} */
-
 	if (Globals::bStartedListening)
 	{
+		if (Bots::GetSoloPracticeCount() > 0)
+			Bots::Tick();
+
 		if (!Globals::bShouldUseReplicationGraph)
 		{
 			NetDriver->ServerReplicateActors();
