@@ -91,7 +91,7 @@ public:
 		return PawnClass;
 	}
 
-	void SetupInventory()
+	bool SetupInventory()
 	{
 		auto GameState = Cast<AFortGameStateAthena>(GetWorld()->GetGameState());
 		auto GameMode = Cast<AFortGameModeAthena>(GetWorld()->GetGameMode());
@@ -116,10 +116,7 @@ public:
 			if (!Inventory)
 			{
 				LOG_ERROR(LogBots, "No inventory pointer!");
-
-				Pawn->K2_DestroyActor();
-				Controller->K2_DestroyActor();
-				return;
+				return false;
 			}
 
 			static auto FortInventoryClass = FindObject<UClass>(L"/Script/FortniteGame.FortInventory"); // AFortInventory::StaticClass()
@@ -128,10 +125,7 @@ public:
 			if (!*Inventory)
 			{
 				LOG_ERROR(LogBots, "Failed to spawn Inventory!");
-
-				Pawn->K2_DestroyActor();
-				Controller->K2_DestroyActor();
-				return;
+				return false;
 			}
 
 			(*Inventory)->GetInventoryType() = EFortInventoryType::World;
@@ -171,6 +165,7 @@ public:
 				}
 			}
 		}
+		return true;
 	}
 
 	void PickRandomLoadout()
@@ -332,9 +327,10 @@ public:
 			PlayerAbilitySet->GiveToAbilitySystem(AbilitySystemComponent);
 		}
 
-		SetupInventory();
-		if (Controller->IsActorBeingDestroyed() || Pawn->IsActorBeingDestroyed())
+		if (!SetupInventory())
 		{
+			Pawn->K2_DestroyActor();
+			Controller->K2_DestroyActor();
 			Controller = nullptr;
 			Pawn = nullptr;
 			return;
@@ -363,11 +359,18 @@ namespace Bots
 {
 	static int GetSoloPracticeCount()
 	{
+#ifdef ABOVE_S20
+		return 0;
+#else
 		if (Fortnite_Version != 4.5 || Globals::bCreative ||
 			!PlaylistName.ends_with(".Playlist_DefaultSolo")) return 0;
-		char Value[16] = {};
-		const auto Length = GetEnvironmentVariableA("REBOOT_SOLO_BOTS", Value, sizeof(Value));
-		return Length < sizeof(Value) ? SoloPractice::ParseBotCount({ Value, Length }) : 0;
+		static const auto Count = [] {
+			char Value[16] = {};
+			const auto Length = GetEnvironmentVariableA("REBOOT_SOLO_BOTS", Value, sizeof(Value));
+			return Length < sizeof(Value) ? SoloPractice::ParseBotCount({ Value, Length }) : 0;
+		}();
+		return Count;
+#endif
 	}
 
 	static float RandomPracticeValue()
